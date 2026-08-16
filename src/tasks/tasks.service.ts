@@ -1,99 +1,51 @@
 import { Injectable } from '@nestjs/common';
-
-export interface Task {
-  id: number;
-  title: string;
-  completed: boolean;
-  createdAt: number;
-}
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Task } from './task.entity/task.entity';
 
 @Injectable()
 export class TasksService {
-  private tasks: Task[] = [
-    {
-      id: 1,
-      title: 'Приготовить салат',
-      completed: false,
-      createdAt: Date.now(),
-    },
-    {
-      id: 2,
-      title: 'Запечь мясо',
-      completed: true,
-      createdAt: Date.now(),
-    },
-  ];
+  constructor(
+    @InjectRepository(Task)
+    private tasksRepository: Repository<Task>,
+  ) {}
 
-  private nextId = 3;
-
-  findAll(page?: number, limit?: number, completed?: string): Task[] {
-    let result = [...this.tasks];
-
-    if (completed !== undefined) {
-      result = result.filter(
-        (task) => task.completed === (completed === 'true'),
-      );
-    }
-
-    if (page && limit) {
-      const start = (page - 1) * limit;
-      const end = start + limit;
-
-      result = result.slice(start, end);
-    }
-
-    return result;
+  async findAll(): Promise<Task[]> {
+    return this.tasksRepository.find();
   }
 
-  findById(id: number): Task | undefined {
-    return this.tasks.find((task) => task.id === id);
+  async findOne(id: number): Promise<Task | null> {
+    return this.tasksRepository.findOneBy({ id });
   }
 
-  create(title: string): Task {
-    const task: Task = {
-      id: this.nextId++,
-      title,
-      completed: false,
-      createdAt: Date.now(),
-    };
-
-    this.tasks.push(task);
-
-    return task;
+  async create(taskData: Partial<Task>): Promise<Task> {
+    const task = this.tasksRepository.create(taskData);
+    return this.tasksRepository.save(task);
   }
 
-  update(
+  async update(
     id: number,
-    data: {
-      title?: string;
-      completed?: boolean;
-    },
-  ): Task | undefined {
-    const task = this.findById(id);
+    taskData: Partial<Task>,
+  ): Promise<Task | null> {
+    const task = await this.findOne(id);
 
     if (!task) {
-      return undefined;
+      return null;
     }
 
-    if (data.title !== undefined) {
-      task.title = data.title;
-    }
+    Object.assign(task, taskData);
 
-    if (data.completed !== undefined) {
-      task.completed = data.completed;
-    }
-
-    return task;
+    return this.tasksRepository.save(task);
   }
 
-  delete(id: number): boolean {
-    const index = this.tasks.findIndex((task) => task.id === id);
+  async remove(id: number): Promise<boolean> {
+    const task = await this.findOne(id);
 
-    if (index === -1) {
+    if (!task) {
       return false;
     }
 
-    this.tasks.splice(index, 1);
+    await this.tasksRepository.remove(task);
 
     return true;
   }

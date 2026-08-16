@@ -6,34 +6,23 @@ import {
   Delete,
   Param,
   Body,
-  Query,
   NotFoundException,
-  BadRequestException,
-  HttpCode,
 } from '@nestjs/common';
-
 import { TasksService } from './tasks.service';
+import { Task } from './task.entity/task.entity';
 
 @Controller('api/tasks')
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Get()
-  getAll(
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('completed') completed?: string,
-  ) {
-    return this.tasksService.findAll(
-      page ? Number(page) : undefined,
-      limit ? Number(limit) : undefined,
-      completed,
-    );
+  findAll(): Promise<Task[]> {
+    return this.tasksService.findAll();
   }
 
   @Get(':id')
-  getById(@Param('id') id: string) {
-    const task = this.tasksService.findById(parseInt(id));
+  async findOne(@Param('id') id: string): Promise<Task> {
+    const task = await this.tasksService.findOne(parseInt(id));
 
     if (!task) {
       throw new NotFoundException('Task not found');
@@ -43,48 +32,19 @@ export class TasksController {
   }
 
   @Post()
-  create(@Body() body: { title?: string }) {
-    const { title } = body;
-
-    if (!title || typeof title !== 'string' || title.trim() === '') {
-      throw new BadRequestException('Title is required');
-    }
-
-    return this.tasksService.create(title.trim());
+  create(@Body() taskData: Partial<Task>): Promise<Task> {
+    return this.tasksService.create(taskData);
   }
 
   @Patch(':id')
-  update(
+  async update(
     @Param('id') id: string,
-    @Body() body: {
-      title?: string;
-      completed?: boolean;
-    },
-  ) {
-    const { title, completed } = body;
-
-    if (
-      title !== undefined &&
-      (typeof title !== 'string' || title.trim() === '')
-    ) {
-      throw new BadRequestException(
-        'Title must be a non-empty string',
-      );
-    }
-
-    if (
-      completed !== undefined &&
-      typeof completed !== 'boolean'
-    ) {
-      throw new BadRequestException(
-        'Completed must be a boolean',
-      );
-    }
-
-    const task = this.tasksService.update(parseInt(id), {
-      title: title?.trim(),
-      completed,
-    });
+    @Body() taskData: Partial<Task>,
+  ): Promise<Task> {
+    const task = await this.tasksService.update(
+      parseInt(id),
+      taskData,
+    );
 
     if (!task) {
       throw new NotFoundException('Task not found');
@@ -94,12 +54,13 @@ export class TasksController {
   }
 
   @Delete(':id')
-  @HttpCode(204)
-  delete(@Param('id') id: string) {
-    const deleted = this.tasksService.delete(parseInt(id));
+  async remove(@Param('id') id: string): Promise<{ success: boolean }> {
+    const deleted = await this.tasksService.remove(parseInt(id));
 
     if (!deleted) {
       throw new NotFoundException('Task not found');
     }
+
+    return { success: true };
   }
 }
